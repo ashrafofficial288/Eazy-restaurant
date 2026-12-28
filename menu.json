@@ -2,29 +2,45 @@
   {
     "id": 1,
     "name": "Chicken Burger",
+    "desc": "Juicy chicken burger with fresh vegetables",
     "price": 250,
+    "cat": "Burgers",
     "veg": false,
-    "available": true
+    "available": true,
+    "emoji": "🍔",
+    "image": ""
   },
   {
     "id": 2,
     "name": "Beef Burger",
+    "desc": "Grilled beef burger with cheese",
     "price": 320,
+    "cat": "Burgers",
     "veg": false,
-    "available": true
+    "available": true,
+    "emoji": "🍔",
+    "image": ""
   },
   {
     "id": 3,
     "name": "French Fries",
+    "desc": "Crispy golden potato fries",
     "price": 120,
+    "cat": "Snacks",
     "veg": true,
-    "available": true
+    "available": true,
+    "emoji": "🍟",
+    "image": ""
   },
   {
     "id": 4,
     "name": "Chicken Pizza",
+    "desc": "Cheesy pizza topped with chicken",
     "price": 450,
+    "cat": "Pizza",
     "veg": false,
-    "available": true
+    "available": true,
+    "emoji": "🍕",
+    "image": ""
   }
 ]
