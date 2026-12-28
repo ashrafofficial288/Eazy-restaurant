@@ -41,8 +41,7 @@ async function assistant(msg){
 http.createServer(async(req,res)=>{
   try{
     const p=new URL(req.url,'http://x').pathname, M=req.method, ip=req.socket.remoteAddress;
-    if(M==='GET'&&(p==='/'||p==='/staff'))return send(res,200,fs.readFileSync(file(p==='/'?'public/index.html':'public/staff.html')),'text/html');
-    if(M==='GET'&&p==='/api/menu')return send(res,200,menu);
+ if(M==='GET'&&(p==='/'||p==='/staff'))return send(res,200,fs.readFileSync(file(p==='/'?'index.html':'staff.html')),'text/html');if(M==='GET'&&p==='/api/menu')return send(res,200,menu);
     if(M==='POST'&&p==='/api/orders'){
       const b=await body(req);
       if(!validTable(b))return send(res,403,{error:'Scan the QR code on your table to order.'});
