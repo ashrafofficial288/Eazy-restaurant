@@ -1,46 +1,254 @@
 [
   {
-    "id": 1,
-    "name": "Chicken Burger",
-    "desc": "Juicy chicken burger with fresh vegetables",
-    "price": 250,
-    "cat": "Burgers",
-    "veg": false,
-    "available": true,
-    "emoji": "🍔",
-    "image": ""
-  },
-  {
-    "id": 2,
-    "name": "Beef Burger",
-    "desc": "Grilled beef burger with cheese",
-    "price": 320,
-    "cat": "Burgers",
-    "veg": false,
-    "available": true,
-    "emoji": "🍔",
-    "image": ""
-  },
-  {
-    "id": 3,
-    "name": "French Fries",
-    "desc": "Crispy golden potato fries",
-    "price": 120,
-    "cat": "Snacks",
+    "id": "q1",
+    "cat": "Tea & Beverages",
+    "name": "Tea",
+    "price": 30,
     "veg": true,
-    "available": true,
-    "emoji": "🍟",
-    "image": ""
+    "desc": "",
+    "available": true
   },
   {
-    "id": 4,
-    "name": "Chicken Pizza",
-    "desc": "Cheesy pizza topped with chicken",
-    "price": 450,
-    "cat": "Pizza",
+    "id": "q2",
+    "cat": "Tea & Beverages",
+    "name": "Biscuit Tea",
+    "price": 69,
+    "veg": true,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q3",
+    "cat": "Set Menus",
+    "name": "Set Menu 01 (Fried Rice)",
+    "price": 249,
     "veg": false,
-    "available": true,
-    "emoji": "🍕",
-    "image": ""
+    "desc": "Fried Rice, Chicken Fry, Vegetables",
+    "available": true
+  },
+  {
+    "id": "q4",
+    "cat": "Set Menus",
+    "name": "Set Menu 01 (Mexican Rice)",
+    "price": 269,
+    "veg": false,
+    "desc": "Mexican Rice, Chicken Fry, Vegetables",
+    "available": true
+  },
+  {
+    "id": "q5",
+    "cat": "Set Menus",
+    "name": "Set Menu 02 (Fried Rice)",
+    "price": 279,
+    "veg": false,
+    "desc": "Fried Rice, Masala Chicken, Mixed Vegetables",
+    "available": true
+  },
+  {
+    "id": "q6",
+    "cat": "Set Menus",
+    "name": "Set Menu 02 (Mexican Rice)",
+    "price": 299,
+    "veg": false,
+    "desc": "Mexican Rice, Masala Chicken, Mixed Vegetables",
+    "available": true
+  },
+  {
+    "id": "q7",
+    "cat": "Set Menus",
+    "name": "Laziza Platter",
+    "price": 279,
+    "veg": false,
+    "desc": "2 pcs BBQ Chicken, Fried Rice, Vegetables",
+    "available": true
+  },
+  {
+    "id": "q8",
+    "cat": "Kabab & Bread",
+    "name": "Boti Kabab",
+    "price": 209,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q9",
+    "cat": "Kabab & Bread",
+    "name": "Hariyali Kabab",
+    "price": 219,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q10",
+    "cat": "Kabab & Bread",
+    "name": "Reshmi Kabab",
+    "price": 219,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q11",
+    "cat": "Kabab & Bread",
+    "name": "Chicken Chap",
+    "price": 195,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q12",
+    "cat": "Kabab & Bread",
+    "name": "Duck (Hash)",
+    "price": 249,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q13",
+    "cat": "Kabab & Bread",
+    "name": "Paratha",
+    "price": 15,
+    "veg": true,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q14",
+    "cat": "Kabab & Bread",
+    "name": "Khubz",
+    "price": 20,
+    "veg": true,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q15",
+    "cat": "Snacks & Appetizers",
+    "name": "Corn Soup",
+    "price": 99,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q16",
+    "cat": "Snacks & Appetizers",
+    "name": "Thai Soup",
+    "price": 169,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q17",
+    "cat": "Snacks & Appetizers",
+    "name": "Pasta",
+    "price": 179,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q18",
+    "cat": "Snacks & Appetizers",
+    "name": "Chow Mein",
+    "price": 189,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q19",
+    "cat": "Snacks & Appetizers",
+    "name": "Wanton",
+    "price": 179,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q20",
+    "cat": "Snacks & Appetizers",
+    "name": "Nachos",
+    "price": 179,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q21",
+    "cat": "Snacks & Appetizers",
+    "name": "BBQ Nachos",
+    "price": 189,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q22",
+    "cat": "Snacks & Appetizers",
+    "name": "Chicken Fry (6 pcs)",
+    "price": 239,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q23",
+    "cat": "Snacks & Appetizers",
+    "name": "Chicken Wings",
+    "price": 179,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q24",
+    "cat": "Snacks & Appetizers",
+    "name": "French Fries",
+    "price": 119,
+    "veg": true,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q25",
+    "cat": "Snacks & Appetizers",
+    "name": "Fuchka",
+    "price": 149,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q26",
+    "cat": "Meat Box",
+    "name": "Chicken Meat Box",
+    "price": 209,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q27",
+    "cat": "Meat Box",
+    "name": "Naga Meat Box",
+    "price": 219,
+    "veg": false,
+    "desc": "",
+    "available": true
+  },
+  {
+    "id": "q28",
+    "cat": "Meat Box",
+    "name": "BBQ Meat Box",
+    "price": 219,
+    "veg": false,
+    "desc": "",
+    "available": true
   }
 ]
