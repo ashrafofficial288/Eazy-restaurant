@@ -1,79 +1,114 @@
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),os=require('os');
-const QRCode=require('qrcode');
-try{process.loadEnvFile()}catch{}
-const E=process.env, PORT=E.PORT||3000, TABLES=+E.TABLES||10;
-const PIN=E.STAFF_PIN||String(crypto.randomInt(100000,999999));
-const lan=Object.values(os.networkInterfaces()).flat().find(i=>i.family==='IPv4'&&!i.internal);
-const BASE=(E.BASE_URL||`http://${lan?lan.address:'localhost'}:${PORT}`).replace(/\/$/,'');
-const file=n=>path.join(__dirname,n);
-fs.mkdirSync(file('data'),{recursive:true});
-const read=(n,d)=>{try{return JSON.parse(fs.readFileSync(file(n),'utf8'))}catch(e){if(e.code==='ENOENT')return d;throw e}};
-const save=(n,v)=>{fs.writeFileSync(file(n+'.tmp'),JSON.stringify(v,null,1));fs.renameSync(file(n+'.tmp'),file(n))};
-const menu=read('menu.json',[]), orders=read('data/orders.json',[]);
-let secret=read('data/secret.json',null);
-if(!secret){secret=crypto.randomBytes(32).toString('hex');save('data/secret.json',secret)}
-const key=t=>crypto.createHmac('sha256',secret).update('table:'+t).digest('hex').slice(0,16);
-const validTable=b=>Number.isInteger(b.table)&&b.table>0&&b.table<=TABLES&&b.key===key(b.table);
-const hits=new Map();
-const limited=(k,max)=>{const now=Date.now(),a=(hits.get(k)||[]).filter(t=>now-t<60000);a.push(now);hits.set(k,a);return a.length>max};
-const send=(res,code,body,type='application/json')=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(type==='application/json'?JSON.stringify(body):body)};
-const body=req=>new Promise((ok,no)=>{let s='';req.on('data',c=>{s+=c;if(s.length>20000){no(Error('Too large'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}')||{})}catch{no(Error('Bad JSON'))}})});
+<!doctype html><title>EAZY menu</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#10332e;--bg:#f3f8f5;--card:#fff;--hot:#ffb000;--line:#cfe0d8}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 'Bricolage Grotesque',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:20px 16px}h1{margin:0;font-size:2.4rem;font-weight:800}
+main{max-width:760px;margin:auto;padding:16px 16px 110px}
+button,input,textarea{font:inherit;border-radius:10px;border:1px solid var(--line);padding:9px 14px;color:var(--ink);background:var(--card)}
+button{cursor:pointer;font-weight:600}.hot{background:var(--hot);border-color:var(--hot);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}.grow{flex:1;min-width:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0}.chips button{white-space:nowrap}.on{background:var(--ink);color:#fff}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+input,textarea{width:100%}
+</style>
 
-async function assistant(msg){
-  const avail=menu.filter(m=>m.available!==false);
-  if(E.ANTHROPIC_API_KEY){
-    try{
-      const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(20000),
-        headers:{'x-api-key':E.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
-        body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:1000,messages:[{role:'user',content:msg}],
-          system:'You are the EAZY menu assistant. Recommend only from this menu, with prices in ৳, in under 70 words, in the guest\'s language. Never guarantee allergen safety; tell guests with allergies to ask staff. Menu: '+JSON.stringify(avail)})});
-      if(!r.ok)throw Error('API '+r.status+' '+await r.text());
-      const text=(await r.json()).content.filter(c=>c.type==='text').map(c=>c.text).join('');
-      if(text)return text;
-    }catch(e){console.error(e.message)}
-  }
-  const budget=+(msg.match(/\d{2,5}/)||[])[0]||Infinity;
-  const veg=/\bveg|vegetarian/i.test(msg)&&!/non.?veg/i.test(msg);
-  const picks=avail.filter(m=>m.price<=budget&&(!veg||m.veg)).slice(0,3);
-  return picks.length?'You could try: '+picks.map(m=>`${m.name} (৳${m.price})`).join(', '):'Nothing matches that. Try a higher budget.';
+<style>#bar{position:fixed;bottom:0;left:0;right:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--ink)}#bar button{width:100%}dialog{border:0;border-radius:16px;width:min(94vw,500px);color:var(--ink)}.food{font-size:2.2rem}</style>
+<header><h1>EAZY</h1><div id="tbl"></div></header>
+<main>
+<div id="status"></div>
+<div class="box"><b>Not sure what to eat?</b><div style="display:flex;gap:8px;margin-top:8px"><input id="q" maxlength="300" placeholder="Veg food under 200 taka"><button id="ask">Ask</button></div><div id="ans" aria-live="polite"></div></div>
+<input id="search" placeholder="Search the menu" aria-label="Search the menu">
+<div class="chips" id="chips"></div><div id="list"></div>
+</main>
+<div id="bar" hidden><button class="hot" id="open"></button></div>
+<dialog id="cart"><h2>Your order</h2><div id="lines"></div><textarea id="note" maxlength="200" placeholder="Note for the kitchen (less spicy, no onion)"></textarea><p id="err" role="alert"></p><button class="hot" id="place">Place order</button> <button id="close">Back to menu</button></dialog>
+<script>
+const $=id=>document.getElementById(id),u=new URLSearchParams(location.search),table=+u.get('t'),key=u.get('k');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let menu=[],cat='All',cart={},mine=[];
+try{mine=JSON.parse(localStorage.getItem('eazy'+table))||[]}catch{}
+$('tbl').textContent=table&&key?'Table '+table+'. Order here, pay at the counter.':'Scan the QR code on your table to order.';
+async function api(url,data){const r=await fetch(url,data&&{method:'POST',body:JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+const picked=()=>menu.filter(m=>cart[m.id]);
+const stepper=m=>cart[m.id]?`<button data-id="${m.id}" data-d="-1" aria-label="Remove one">−</button><b>${cart[m.id]}</b><button data-id="${m.id}" data-d="1" aria-label="Add one">+</button>`:`<button data-id="${m.id}" data-d="1">Add</button>`;
+function draw() {
+  const categories = [
+    'All',
+    'Veg only',
+    ...new Set(menu.map(m => m.cat).filter(Boolean))
+  ];
+
+  $('chips').innerHTML = categories.map(c =>
+    `<button data-cat="${esc(c)}"
+      class="${c === cat ? 'on' : ''}">
+      ${esc(c)}
+    </button>`
+  ).join('');
+
+  const s = $('search').value.toLowerCase();
+
+  $('list').innerHTML = menu
+    .filter(m =>
+      (cat === 'All' ||
+       (cat === 'Veg only' ? m.veg : m.cat === cat)) &&
+      (m.name + ' ' + (m.desc || '')).toLowerCase().includes(s)
+    )
+    .map(m => `
+      <div class="row">
+        ${
+          m.image
+            ? `<img class="food-img"
+                 src="${esc(m.image)}"
+                 alt="${esc(m.name)}"
+                 loading="lazy"
+                 onerror="this.replaceWith(document.createTextNode('🍽️'))">`
+            : `<span class="food">${esc(m.emoji || '🍽️')}</span>`
+        }
+
+        <div class="grow">
+          <b>${esc(m.name)}</b><br>
+          <small>${esc(m.desc || '')}</small><br>
+          ৳${+m.price}
+        </div>
+
+        ${
+          m.available === false
+            ? '<small>Sold out</small>'
+            : stepper(m)
+        }
+      </div>
+    `).join('') || '<p>No dishes match. Clear the search.</p>';
+
+  const p = picked();
+  const n = p.reduce((a, m) => a + cart[m.id], 0);
+  const total = p.reduce((a, m) => a + m.price * cart[m.id], 0);
+
+  $('bar').hidden = !n;
+  $('open').textContent = `View order (${n}) ৳${total}`;
+
+  $('lines').innerHTML = p.map(m =>
+    `<div class="row">
+      <div class="grow">${esc(m.name)}<br>৳${m.price * cart[m.id]}</div>
+      ${stepper(m)}
+    </div>`
+  ).join('') + `<p><b>Total ৳${total}</b></p>`;
+
+  $('place').disabled = !n || !table || !key;
 }
-
-http.createServer(async(req,res)=>{
-  try{
-    const p=new URL(req.url,'http://x').pathname, M=req.method, ip=req.socket.remoteAddress;
- if(M==='GET'&&(p==='/'||p==='/staff'))return send(res,200,fs.readFileSync(file(p==='/'?'index.html':'staff.html')),'text/html');if(M==='GET'&&p==='/api/menu')return send(res,200,menu);
-    if(M==='POST'&&p==='/api/orders'){
-      const b=await body(req);
-      if(!validTable(b))return send(res,403,{error:'Scan the QR code on your table to order.'});
-      if(limited('o'+b.table,6))return send(res,429,{error:'Too many orders. Wait a minute.'});
-      const items=(Array.isArray(b.items)?b.items:[]).map(i=>{const m=menu.find(x=>x.id===i?.id&&x.available!==false);
-        return m&&Number.isInteger(i.qty)&&i.qty>0&&i.qty<=20?{id:m.id,name:m.name,price:m.price,qty:i.qty}:null});
-      if(!items.length||items.includes(null))return send(res,400,{error:'An item is unavailable. Refresh the menu.'});
-      const o={id:crypto.randomUUID(),table:b.table,items,note:String(b.note||'').slice(0,200),total:items.reduce((s,i)=>s+i.price*i.qty,0),status:'new',time:Date.now()};
-      orders.push(o);save('data/orders.json',orders);return send(res,201,o);
-    }
-    if(M==='GET'&&p.startsWith('/api/orders/')){const o=orders.find(x=>x.id===p.slice(12));return o?send(res,200,o):send(res,404,{error:'Not found'})}
-    if(M==='POST'&&p==='/api/ai'){
-      const b=await body(req);
-      if(!validTable(b))return send(res,403,{error:'Scan your table QR first.'});
-      if(limited('a'+b.table,8))return send(res,429,{error:'Please wait a minute.'});
-      return send(res,200,{reply:await assistant(String(b.message||'').slice(0,300))});
-    }
-    if(p.startsWith('/api/staff/')){
-      if((hits.get('p'+ip)||[]).filter(t=>Date.now()-t<60000).length>=10)return send(res,429,{error:'Locked for a minute.'});
-      if(req.headers['x-pin']!==PIN){limited('p'+ip,10);return send(res,401,{error:'Wrong PIN'})}
-      const [,,,what,id]=p.split('/');
-      if(M==='GET'&&what==='orders')return send(res,200,{orders:orders.slice(-100).reverse(),menu});
-      if(M==='GET'&&what==='qr')return send(res,200,await Promise.all(Array.from({length:TABLES},async(_,i)=>{const t=i+1,url=`${BASE}/?t=${t}&k=${key(t)}`;return{table:t,url,svg:await QRCode.toString(url,{type:'svg',margin:2})}})));
-      if(M==='PATCH'){
-        const b=await body(req);
-        const x=(what==='orders'?orders:menu).find(v=>v.id===id);
-        if(!x)return send(res,404,{error:'Not found'});
-        if(what==='orders'){if(!['new','cooking','ready','served','cancelled'].includes(b.status))return send(res,400,{error:'Bad status'});x.status=b.status;save('data/orders.json',orders)}
-        else{x.available=!!b.available;save('menu.json',menu)}
-        return send(res,200,x);
-      }
-    }
-    send(res,404,{error:'Not found'});
-  }catch(e){console.error(e);if(!res.headersSent)send(res,400,{error:'Request failed'})}
-}).listen(PORT,()=>console.log(`EAZY running\nStaff: ${BASE}/staff\nPIN: ${PIN}`));
+document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const {id,d,cat:c}=b.dataset;
+  if(id){cart[id]=Math.min(20,(cart[id]||0)+ +d);if(cart[id]<=0)delete cart[id];draw()}if(c){cat=c;draw()}};
+$('search').oninput=draw;$('open').onclick=()=>$('cart').showModal();$('close').onclick=()=>$('cart').close();
+$('place').onclick=async()=>{$('place').disabled=true;$('err').textContent='';
+  try{const o=await api('/api/orders',{table,key,note:$('note').value,items:picked().map(m=>({id:m.id,qty:cart[m.id]}))});
+    mine.push(o.id);try{localStorage.setItem('eazy'+table,JSON.stringify(mine))}catch{}
+    cart={};$('note').value='';$('cart').close();draw();track();scrollTo(0,0)}
+  catch(e){$('err').textContent=e.message;load();$('place').disabled=false}};
+$('ask').onclick=async()=>{$('ans').textContent='Thinking…';try{$('ans').textContent=(await api('/api/ai',{table,key,message:$('q').value})).reply}catch(e){$('ans').textContent=e.message}};
+const label={new:'Sent to kitchen',cooking:'Being cooked',ready:'Ready, coming to you',served:'Served',cancelled:'Cancelled. Please ask staff.'};
+async function track(){const list=await Promise.all(mine.slice(-5).map(id=>api('/api/orders/'+id).catch(()=>null)));
+  $('status').innerHTML=list.filter(o=>o&&Date.now()-o.time<432e5).map(o=>`<div class="box"><b>${label[o.status]}</b><br><small>${o.items.map(i=>i.qty+' × '+esc(i.name)).join(', ')}. ৳${o.total}</small></div>`).join('')}
+async function load(){menu=await api('/api/menu');draw()}
+load();track();setInterval(track,5000);
+</script>
