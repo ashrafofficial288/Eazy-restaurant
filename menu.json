@@ -1,0 +1,13 @@
+[
+{"id":"b1","cat":"Biryani & rice","name":"Chicken kacchi","price":320,"veg":false,"desc":"Basmati, marinated chicken, potato, egg","emoji":"🍛"},
+{"id":"b2","cat":"Biryani & rice","name":"Beef tehari","price":280,"veg":false,"desc":"Spicy mustard-oil rice with beef","emoji":"🍚"},
+{"id":"b3","cat":"Biryani & rice","name":"Vegetable fried rice","price":220,"veg":true,"desc":"Wok-tossed seasonal vegetables","emoji":"🥕"},
+{"id":"m1","cat":"Mains","name":"Beef kala bhuna","price":380,"veg":false,"desc":"Slow-cooked, dark and spicy","emoji":"🥘"},
+{"id":"m2","cat":"Mains","name":"Dal tadka","price":140,"veg":true,"desc":"Lentils with garlic tempering","emoji":"🍲"},
+{"id":"m3","cat":"Mains","name":"Butter naan","price":60,"veg":true,"desc":"Tandoor baked","emoji":"🫓"},
+{"id":"s1","cat":"Snacks","name":"Chicken burger","price":250,"veg":false,"desc":"Crispy fillet, house sauce","emoji":"🍔"},
+{"id":"s2","cat":"Snacks","name":"French fries","price":130,"veg":true,"desc":"Lightly salted","emoji":"🍟"},
+{"id":"d1","cat":"Drinks & sweets","name":"Borhani","price":80,"veg":true,"desc":"Spiced yogurt drink","emoji":"🥛"},
+{"id":"d2","cat":"Drinks & sweets","name":"Lemon mint cooler","price":110,"veg":true,"desc":"Fresh and cold","emoji":"🍋"},
+{"id":"d3","cat":"Drinks & sweets","name":"Firni","price":90,"veg":true,"desc":"Chilled rice pudding","emoji":"🍮"}
+]
