@@ -9,7 +9,9 @@ const file=n=>path.join(__dirname,n);
 fs.mkdirSync(file('data'),{recursive:true});
 const read=(n,d)=>{try{return JSON.parse(fs.readFileSync(file(n),'utf8'))}catch(e){if(e.code==='ENOENT')return d;throw e}};
 const save=(n,v)=>{fs.writeFileSync(file(n+'.tmp'),JSON.stringify(v,null,1));fs.renameSync(file(n+'.tmp'),file(n))};
-const menu=read('menu.json',[]), orders=read('data/orders.json',[]);
+const menu=read('data/menu.json',null)||read('menu.json',[]), orders=read('data/orders.json',[]);
+const cfg={name:'QISSA',bg:'#faf6ec',ink:'#141c27',btn:'#faf6ec',btnText:'#141c27',radius:4,add:'Add',place:'Place order',ask:'Ask',logo:'',art:{},...read('data/settings.json',{})};
+const ADMIN=E.ADMIN_PIN||String(crypto.randomInt(10000000,99999999));
 let secret=read('data/secret.json',null);
 if(!secret){secret=crypto.randomBytes(32).toString('hex');save('data/secret.json',secret)}
 const key=t=>crypto.createHmac('sha256',secret).update('table:'+t).digest('hex').slice(0,16);
@@ -17,7 +19,7 @@ const validTable=b=>Number.isInteger(b.table)&&b.table>0&&b.table<=TABLES&&b.key
 const hits=new Map();
 const limited=(k,max)=>{const now=Date.now(),a=(hits.get(k)||[]).filter(t=>now-t<60000);a.push(now);hits.set(k,a);return a.length>max};
 const send=(res,code,body,type='application/json')=>{res.writeHead(code,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'});res.end(type==='application/json'?JSON.stringify(body):body)};
-const body=req=>new Promise((ok,no)=>{let s='';req.on('data',c=>{s+=c;if(s.length>20000){no(Error('Too large'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}')||{})}catch{no(Error('Bad JSON'))}})});
+const body=(req,max=20000)=>new Promise((ok,no)=>{let s='';req.on('data',c=>{s+=c;if(s.length>max){no(Error('Too large'));req.destroy()}});req.on('end',()=>{try{ok(JSON.parse(s||'{}')||{})}catch{no(Error('Bad JSON'))}})});
 
 async function assistant(msg){
   const avail=menu.filter(m=>m.available!==false);
@@ -41,7 +43,9 @@ async function assistant(msg){
 http.createServer(async(req,res)=>{
   try{
     const p=new URL(req.url,'http://x').pathname, M=req.method, ip=req.socket.remoteAddress;
- if(M==='GET'&&(p==='/'||p==='/staff'))return send(res,200,fs.readFileSync(file(p==='/'?'index.html':'staff.html')),'text/html');if(M==='GET'&&p==='/api/menu')return send(res,200,menu);
+ if(M==='GET'&&['/','/staff','/admin'].includes(p))return send(res,200,fs.readFileSync(file(p==='/'?'index.html':p.slice(1)+'.html')),'text/html');
+    if(M==='GET'&&p==='/api/settings')return send(res,200,cfg);
+    if(M==='GET'&&/^\/img\/[a-f0-9-]+\.jpg$/.test(p)){res.writeHead(200,{'Content-Type':'image/jpeg'});return res.end(fs.readFileSync(file('data'+p)))}if(M==='GET'&&p==='/api/menu')return send(res,200,menu);
     if(M==='POST'&&p==='/api/orders'){
       const b=await body(req);
       if(!validTable(b))return send(res,403,{error:'Scan the QR code on your table to order.'});
@@ -59,6 +63,40 @@ http.createServer(async(req,res)=>{
       if(limited('a'+b.table,8))return send(res,429,{error:'Please wait a minute.'});
       return send(res,200,{reply:await assistant(String(b.message||'').slice(0,300))});
     }
+    if(p.startsWith('/api/admin/')){
+      if((hits.get('A'+ip)||[]).filter(t=>Date.now()-t<60000).length>=10)return send(res,429,{error:'Locked for a minute.'});
+      if(req.headers['x-pin']!==ADMIN){limited('A'+ip,10);return send(res,401,{error:'Wrong admin PIN'})}
+      const [,,,what,id]=p.split('/'), str=(v,n=80)=>String(v||'').slice(0,n), img=v=>/^\/img\/[a-f0-9-]+\.jpg$/.test(v)?v:'';
+      if(M==='GET')return send(res,200,{menu,cfg,orders:orders.slice(-100).reverse()});
+      const b=M==='DELETE'?{}:await body(req,2e6);
+      if(what==='image'){
+        const d=String(b.data).split('data:image/jpeg;base64,')[1];
+        if(!d)return send(res,400,{error:'Bad image'});
+        const n=crypto.randomUUID()+'.jpg';fs.mkdirSync(file('data/img'),{recursive:true});fs.writeFileSync(file('data/img/'+n),Buffer.from(d,'base64'));
+        return send(res,200,{url:'/img/'+n});
+      }
+      if(what==='menu'){
+        const list=(b.menu||[]).map(m=>({id:str(m.id)||crypto.randomUUID(),name:str(m.name).trim(),cat:str(m.cat).trim()||'Other',desc:str(m.desc,200),price:+m.price,veg:!!m.veg,available:!!m.available,image:img(m.image)}));
+        if(!list.length||list.some(m=>!m.name||!(m.price>0)))return send(res,400,{error:'Every dish needs a name and a price.'});
+        menu.splice(0,menu.length,...list);save('data/menu.json',menu);return send(res,200,{ok:1});
+      }
+      if(what==='settings'){
+        for(const k of ['name','add','place','ask'])if(b[k])cfg[k]=str(b[k],30);
+        for(const k of ['bg','ink','btn','btnText'])if(/^#[0-9a-f]{6}$/i.test(b[k]))cfg[k]=b[k];
+        cfg.radius=Math.min(30,Math.max(0,+b.radius||0));cfg.logo=img(b.logo);
+        cfg.art=Object.fromEntries(Object.entries(b.art||{}).filter(([,v])=>img(v)));
+        save('data/settings.json',cfg);return send(res,200,cfg);
+      }
+      const i=orders.findIndex(o=>o.id===id);
+      if(what!=='orders'||i<0)return send(res,404,{error:'Not found'});
+      if(M==='DELETE')orders.splice(i,1);
+      else{
+        const o=orders[i], items=o.items.map((x,j)=>({...x,qty:Math.floor(+b.qty?.[j])})).filter(x=>x.qty>0&&x.qty<=20);
+        if(!items.length||!['new','cooking','ready','served','cancelled'].includes(b.status))return send(res,400,{error:'Keep at least one item, or delete the order.'});
+        Object.assign(o,{items,status:b.status,total:items.reduce((t,x)=>t+x.price*x.qty,0)});
+      }
+      save('data/orders.json',orders);return send(res,200,{ok:1});
+    }
     if(p.startsWith('/api/staff/')){
       if((hits.get('p'+ip)||[]).filter(t=>Date.now()-t<60000).length>=10)return send(res,429,{error:'Locked for a minute.'});
       if(req.headers['x-pin']!==PIN){limited('p'+ip,10);return send(res,401,{error:'Wrong PIN'})}
@@ -70,10 +108,10 @@ http.createServer(async(req,res)=>{
         const x=(what==='orders'?orders:menu).find(v=>String(v.id)===id);
         if(!x)return send(res,404,{error:'Not found'});
         if(what==='orders'){if(!['new','cooking','ready','served','cancelled'].includes(b.status))return send(res,400,{error:'Bad status'});x.status=b.status;save('data/orders.json',orders)}
-        else{x.available=!!b.available;save('menu.json',menu)}
+        else{x.available=!!b.available;save('data/menu.json',menu)}
         return send(res,200,x);
       }
     }
     send(res,404,{error:'Not found'});
   }catch(e){console.error(e);if(!res.headersSent)send(res,400,{error:'Request failed'})}
-}).listen(PORT,()=>console.log(`QISSA running\nStaff: ${BASE}/staff\nPIN: ${PIN}`));
+}).listen(PORT,()=>console.log(`QISSA running\nStaff: ${BASE}/staff\nPIN: ${PIN}\nAdmin: ${BASE}/admin\nAdmin PIN: ${ADMIN}`));
