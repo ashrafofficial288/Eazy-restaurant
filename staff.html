@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title>
 <style>body{font:16px system-ui;max-width:700px;margin:auto;padding:16px;background:#faf6ec;color:#141c27}input,select,button{font:inherit;padding:7px;margin:3px}.box{border:1px solid #c4b59c;border-radius:6px;padding:10px;margin:10px 0}img{height:50px;vertical-align:middle}</style>
-<h1>Restaurant admin</h1><div id="login"><input id="pin" type="password" placeholder="Admin PIN"><button id="go">Open</button></div><p id="msg" role="status"></p><div id="app"></div>
+<h1>Restaurant admin</h1><div id="login"><input id="pin" type="password" placeholder="Admin PIN"><button id="go">Open</button></div><p id="msg" role="status"></p><div id="app"></div><button id="save" data-a="save" hidden style="position:sticky;bottom:8px;width:100%;margin:0;background:#141c27;color:#faf6ec">Save changes</button>
 <script>
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');let D,pin;
 async function api(u,method='GET',data){const r=await fetch('/api/admin/'+u,{method,headers:{'x-pin':pin},body:data&&JSON.stringify(data)}),j=await r.json();if(!r.ok){$('msg').textContent=j.error;alert(j.error);throw Error(j.error)}return j}
@@ -8,25 +8,26 @@ const field=(o,f,label,type='text')=>`<label>${label} <input type="${type}" data
 const get=o=>o==='cfg'?D.cfg:D.menu[o];
 const photo=(o,f,src)=>`<div>${src?`<img src="${esc(src)}">`:''} Picture <input type="file" accept="image/*" data-o="${o}" data-f="${f}">${src?`<button data-a="nopic" data-o="${o}" data-f="${f}">Remove picture</button>`:''}</div>`;
 function draw(){const c=D.cfg,cats=[...new Set(D.menu.map(m=>m.cat))];
-$('app').innerHTML='<h2>Design and buttons</h2><div class="box">'+field('cfg','name','Restaurant name')+'Logo'+photo('cfg','logo',c.logo)+field('cfg','bg','Background','color')+field('cfg','ink','Main color','color')+field('cfg','btn','Button color','color')+field('cfg','btnText','Button text color','color')+field('cfg','radius','Button roundness','number')+field('cfg','add','"Add" button text')+field('cfg','place','Order button text')+field('cfg','ask','Ask button text')+cats.map((k,i)=>`<p>Drawing under ${esc(k)}</p>`+photo('cfg','art:'+i,c.art[k])).join('')+'<button data-a="design">Save design</button></div><h2>Dishes</h2>'+
-D.menu.map((m,i)=>'<div class="box">'+field(i,'name','Name')+field(i,'price','Price','number')+field(i,'cat','Category')+field(i,'desc','Description')+field(i,'veg','Veg','checkbox')+field(i,'available','Available','checkbox')+photo(i,'image',m.image)+`<button data-a="up" data-i="${i}">↑</button><button data-a="down" data-i="${i}">↓</button><button data-a="del" data-i="${i}">Delete dish</button></div>`).join('')+'<button data-a="add">Add dish</button><button data-a="menu">Save dishes</button><h2>Orders</h2><button data-a="reload">Refresh</button>'+
+$('app').innerHTML='<h2>Design and buttons</h2><div class="box">'+field('cfg','name','Restaurant name')+'Logo'+photo('cfg','logo',c.logo)+field('cfg','bg','Background','color')+field('cfg','ink','Main color','color')+field('cfg','btn','Button color','color')+field('cfg','btnText','Button text color','color')+field('cfg','radius','Button roundness','number')+field('cfg','add','"Add" button text')+field('cfg','place','Order button text')+field('cfg','ask','Ask button text')+cats.map((k,i)=>`<p>Drawing under ${esc(k)}</p>`+photo('cfg','art:'+i,c.art[k])).join('')+'</div><h2>Dishes</h2>'+
+D.menu.map((m,i)=>'<div class="box">'+field(i,'name','Name')+field(i,'price','Price','number')+field(i,'cat','Category')+field(i,'desc','Description')+field(i,'veg','Veg','checkbox')+field(i,'available','Available','checkbox')+photo(i,'image',m.image)+`<button data-a="up" data-i="${i}">↑</button><button data-a="down" data-i="${i}">↓</button><button data-a="del" data-i="${i}">Delete dish</button></div>`).join('')+'<button data-a="add">Add dish</button><h2>Orders</h2><button data-a="reload">Refresh</button>'+
 D.orders.map(o=>`<div class="box" id="o${o.id}"><b>Table ${o.table}, ৳${o.total}</b> ${new Date(o.time).toLocaleString()}<p>${esc(o.note)}</p>${o.items.map(x=>`<div><input type="number" min="0" max="20" value="${x.qty}"> × ${esc(x.name)}</div>`).join('')}<select>${['new','cooking','ready','served','cancelled'].map(s=>`<option ${s===o.status?'selected':''}>${s}</option>`).join('')}</select><button data-a="order" data-i="${o.id}">Save order</button><button data-a="remove" data-i="${o.id}">Delete order</button></div>`).join('')}
 function set(o,f,v){const [k,i]=f.split(':');if(i!==undefined)D.cfg.art[[...new Set(D.menu.map(m=>m.cat))][i]]=v;else get(o)[k]=v}
+async function saveAll(){await api('settings','PUT',D.cfg);await api('menu','PUT',{menu:D.menu});$('msg').textContent='Saved';$('save').textContent='Saved ✓';setTimeout(()=>$('save').textContent='Save changes',2000)}
 async function load(){D=await api('data');draw()}
 async function shrink(file){const b=await createImageBitmap(file),k=Math.min(1,700/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)}
 $('app').oninput=e=>{const t=e.target,{o,f}=t.dataset;if(f&&t.type!=='file')set(o,f,t.type==='checkbox'?t.checked:t.value)};
-$('app').onchange=async e=>{const t=e.target;if(t.type!=='file'||!t.files[0])return;set(t.dataset.o,t.dataset.f,(await api('image','POST',{data:await shrink(t.files[0])})).url);draw();$('msg').textContent='Picture added. Press Save.'};
+$('app').onchange=async e=>{const t=e.target;if(t.type!=='file'||!t.files[0])return;set(t.dataset.o,t.dataset.f,(await api('image','POST',{data:await shrink(t.files[0])})).url);draw();await saveAll()};
+$('save').onclick=async()=>{await saveAll();await load()};
 $('app').onclick=async e=>{const {a,i,o,f}=e.target.dataset;if(!a)return;const n=+i,M=D.menu;
 if(a==='nopic')set(o,f,'');
 if(a==='add')M.push({name:'',price:'',cat:M.at(-1)?.cat||'',desc:'',available:true});
 if(a==='del'&&confirm('Delete this dish?'))M.splice(n,1);
 if(a==='up'&&n>0)[M[n-1],M[n]]=[M[n],M[n-1]];
 if(a==='down'&&n<M.length-1)[M[n+1],M[n]]=[M[n],M[n+1]];
-if(a==='design'){await api('settings','PUT',D.cfg);alert('Design saved')}
-if(a==='menu'){await api('menu','PUT',{menu:M});alert('Dishes saved');return load()}
+if(a==='save'){await saveAll();return load()}
 if(a==='order'){const x=$('o'+i);await api('orders/'+i,'PATCH',{qty:[...x.querySelectorAll('input')].map(v=>v.value),status:x.querySelector('select').value});alert('Order saved');return load()}
 if(a==='remove'){if(confirm('Delete this order?')){await api('orders/'+i,'DELETE');return load()}return}
 if(a==='reload')return load();
 draw()};
-$('go').onclick=async()=>{pin=$('pin').value;await load();$('login').hidden=true;$('msg').textContent=''};
+$('go').onclick=async()=>{pin=$('pin').value;await load();$('login').hidden=true;$('save').hidden=false;$('msg').textContent=''};
 </script>
