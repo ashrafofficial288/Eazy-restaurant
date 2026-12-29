@@ -1,0 +1,36 @@
+<!doctype html><title>QISSA kitchen</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#141c27;--bg:#faf6ec;--card:#fff;--hot:#d9c9a8;--line:#c4b59c}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 'Source Serif 4',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--ink);color:#fff;padding:20px 16px}h1{margin:0;font-size:2.4rem;font-weight:800}
+main{max-width:760px;margin:auto;padding:16px 16px 110px}
+button,input,textarea{font:inherit;border-radius:10px;border:1px solid var(--line);padding:9px 14px;color:var(--ink);background:var(--card)}
+button{cursor:pointer;font-weight:600}.hot{background:var(--hot);border-color:var(--hot);color:var(--ink)}
+.row{display:flex;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}.grow{flex:1;min-width:0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0}.chips button{white-space:nowrap}.on{background:var(--ink);color:#fff}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+input,textarea{width:100%}
+</style>
+
+<style>main{max-width:1000px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.qr{text-align:center}@media print{header,#tools,#orders,#stock{display:none}.qr{break-inside:avoid}}</style>
+<header><h1>QISSA kitchen</h1></header>
+<main><div id="tools"><input id="pin" type="password" placeholder="Staff PIN"><p><button class="hot" id="go">Open dashboard</button> <button id="qrb">Show table QR codes</button> <button onclick="print()">Print QR codes</button></p><p id="msg" role="alert"></p></div>
+<div class="grid" id="qrs"></div><div class="grid" id="orders"></div><div id="stock"></div></main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let pin='',timer,seen;
+async function api(u,data){const r=await fetch('/api/staff/'+u,{method:data?'PATCH':'GET',headers:{'x-pin':pin},body:data&&JSON.stringify(data)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+const next={new:'cooking',cooking:'ready',ready:'served'},act={new:'Start cooking',cooking:'Mark ready',ready:'Mark served'};
+async function refresh(){try{const {orders,menu}=await api('orders');
+  const live=orders.filter(o=>next[o.status]).reverse();
+  if(seen!==undefined&&orders[0]&&orders[0].id!==seen)try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.start();o.stop(a.currentTime+.3)}catch{}
+  seen=orders[0]?.id||null;
+  $('orders').innerHTML=live.map(o=>`<div class="box"><h2>Table ${o.table}</h2><small>${new Date(o.time).toLocaleTimeString()}, ${o.status}</small>${o.items.map(i=>`<div>${i.qty} × ${esc(i.name)}</div>`).join('')}<p>${esc(o.note)}</p><b>৳${o.total}</b><p><button class="hot" data-o="${o.id}" data-s="${next[o.status]}">${act[o.status]}</button> <button data-o="${o.id}" data-s="cancelled">Cancel</button></p></div>`).join('')||'<p>No open orders.</p>';
+  $('stock').innerHTML='<h2>Availability</h2>'+menu.map(m=>`<div class="row"><span class="grow">${esc(m.name)}</span><button data-m="${m.id}" data-a="${m.available===false?1:''}">${m.available===false?'Sold out':'Available'}</button></div>`).join('');
+  $('msg').textContent=''}catch(e){$('msg').textContent=e.message;if(e.message==='Wrong PIN')clearInterval(timer)}}
+$('go').onclick=()=>{pin=$('pin').value;clearInterval(timer);refresh();timer=setInterval(refresh,4000)};
+$('qrb').onclick=async()=>{pin=$('pin').value;try{$('qrs').innerHTML=(await api('qr')).map(q=>`<div class="box qr"><h2>Table ${q.table}</h2>${q.svg}<p>Scan to order with QISSA</p></div>`).join('')}catch(e){$('msg').textContent=e.message}};
+document.onclick=async e=>{const d=e.target.dataset||{};if(d.o){await api('orders/'+d.o,{status:d.s});refresh()}if(d.m){await api('menu/'+d.m,{available:!!d.a});refresh()}};
+</script>
